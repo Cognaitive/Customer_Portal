@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRightLeft, Package } from "lucide-react";
 import toast from "react-hot-toast";
@@ -12,10 +12,16 @@ import {
   listVisitsForCustomer,
   listStaff,
   transferCustomerToStaff,
+  updateCustomerAddress,
 } from "../../../mock/boutiqueStore";
 import { useBoutiqueAuth } from "../../../contexts/BoutiqueAuthContext";
 import { useBoutiqueStore } from "../../../mock/useBoutiqueStore";
 import ProductSearchPicker from "../../../components/portal/ProductSearchPicker";
+import ProductExpertHint, { ExpertStaffLabel } from "../../../components/portal/ProductExpertHint";
+import {
+  staffRecommendationText,
+  staffSelectOptionLabel,
+} from "../../../components/portal/StaffProductRecommendation";
 
 const OUTCOMES = [
   { value: "viewed_only", label: "Viewed only" },
@@ -45,11 +51,17 @@ export default function StaffCustomerDetail() {
   const [saleProductId, setSaleProductId] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [transferToId, setTransferToId] = useState("");
+  const [transferProductId, setTransferProductId] = useState("");
+  const [address, setAddress] = useState("");
 
   const floorStaff = useMemo(
     () => listStaff().filter((s) => s.role === "staff" && s.id !== staff?.id),
     [store, staff?.id]
   );
+
+  useEffect(() => {
+    setAddress(customer?.address || "");
+  }, [customer?.id, customer?.address]);
 
   if (!customer) {
     return (
@@ -64,6 +76,11 @@ export default function StaffCustomerDetail() {
 
   const assigned = getStaff(customer.assignedStaffId);
   const registeredByStaff = getStaff(customer.createdByStaffId) || assigned;
+
+  const saveAddress = () => {
+    updateCustomerAddress(customer.id, address);
+    toast.success("Address saved");
+  };
 
   const toggleProduct = (id) => {
     setVisitForm((f) => ({
@@ -113,15 +130,24 @@ export default function StaffCustomerDetail() {
     setSalePrice("");
   };
 
-  const handleTransfer = () => {
-    if (!transferToId) {
+  const transferProduct = products.find((p) => p.id === transferProductId);
+
+  const handleTransfer = (staffIdOverride) => {
+    const targetId = staffIdOverride || transferToId;
+    if (!targetId) {
       toast.error("Choose a staff member");
       return;
     }
-    transferCustomerToStaff(customer.id, transferToId);
-    const next = getStaff(transferToId);
+    transferCustomerToStaff(customer.id, targetId);
+    const next = getStaff(targetId);
     toast.success(`Transferred to ${next?.name || "staff"} (mock)`);
     setTransferToId("");
+    setTransferProductId("");
+  };
+
+  const transferToExpert = (staffId) => {
+    setTransferToId(staffId);
+    handleTransfer(staffId);
   };
 
   const onProductPicked = (id, product) => {
@@ -174,11 +200,57 @@ export default function StaffCustomerDetail() {
         </div>
       </div>
 
+      <PortalCard title="Address (optional)">
+        <textarea
+          className="w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm font-medium min-h-[80px] focus:border-black focus:outline-none"
+          placeholder="House no., street, city, PIN — optional"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={saveAddress}
+          className="mt-3 rounded-xl bg-black px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white"
+        >
+          Save address
+        </button>
+      </PortalCard>
+
       <PortalCard title="Transfer to another staff">
         <p className="text-sm text-neutral-500 font-medium mb-4">
-          Hand this customer to a colleague for the rest of today’s assist. Assignment and the latest visit update for the owner overview.
+          Hand this customer to a colleague. Pick a product to see the owner’s recommended specialist, or choose any staff below.
         </p>
-        <div className="flex flex-col sm:flex-row gap-3">
+        <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-400 mb-1.5">
+          Product to show (for specialist recommendation)
+          <select
+            className="mt-1.5 w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm font-medium"
+            value={transferProductId}
+            onChange={(e) => {
+              setTransferProductId(e.target.value);
+              const p = products.find((x) => x.id === e.target.value);
+              if (p?.expertStaffId && p.expertStaffId !== staff?.id) {
+                setTransferToId(p.expertStaffId);
+              }
+            }}
+          >
+            <option value="">Select product</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.brand} · {p.sku}
+              </option>
+            ))}
+          </select>
+        </label>
+        {transferProduct ? (
+          <div className="mt-3">
+            <ProductExpertHint
+              product={transferProduct}
+              currentStaffId={staff?.id}
+              onTransferToExpert={transferToExpert}
+            />
+          </div>
+        ) : null}
+        <div className="flex flex-col sm:flex-row gap-3 mt-4">
           <select
             className="flex-1 rounded-xl border border-neutral-200 px-4 py-3 text-sm font-medium"
             value={transferToId}
@@ -187,13 +259,14 @@ export default function StaffCustomerDetail() {
             <option value="">Select staff member</option>
             {floorStaff.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.staffCode})
+                {staffSelectOptionLabel(s.id)}
+                {transferProduct?.expertStaffId === s.id ? " ★" : ""}
               </option>
             ))}
           </select>
           <button
             type="button"
-            onClick={handleTransfer}
+            onClick={() => handleTransfer()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-5 py-3 text-xs font-black uppercase tracking-widest text-white hover:bg-neutral-800 shrink-0"
           >
             <ArrowRightLeft className="w-4 h-4 text-gold" />
@@ -218,10 +291,29 @@ export default function StaffCustomerDetail() {
                       : "border-neutral-200 bg-white text-neutral-700"
                   }`}
                 >
-                  {p.brand} · {p.sku}
+                  <span>{p.brand} · {p.sku}</span>
+                  <span className={`block mt-1 ${visitForm.productIds.includes(p.id) ? "text-gold" : ""}`}>
+                    <ExpertStaffLabel staffId={p.expertStaffId} />
+                  </span>
                 </button>
               ))}
             </div>
+            {visitForm.productIds.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                {visitForm.productIds.map((id) => {
+                  const p = products.find((x) => x.id === id);
+                  if (!p) return null;
+                  return (
+                    <ProductExpertHint
+                      key={id}
+                      product={p}
+                      currentStaffId={staff?.id}
+                      onTransferToExpert={transferToExpert}
+                    />
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
           <TextArea label="Customer thoughts" value={visitForm.customerThoughts} onChange={(v) => setVisitForm({ ...visitForm, customerThoughts: v })} />
           <TextArea label="Enquiry / why no purchase" value={visitForm.enquiryNotes} onChange={(v) => setVisitForm({ ...visitForm, enquiryNotes: v })} />
@@ -263,8 +355,15 @@ export default function StaffCustomerDetail() {
               ))}
             </select>
           </label>
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 space-y-3">
             <ProductSearchPicker products={products} value={saleProductId} onChange={onProductPicked} />
+            {saleProductId ? (
+              <ProductExpertHint
+                product={products.find((p) => p.id === saleProductId)}
+                currentStaffId={staff?.id}
+                onTransferToExpert={transferToExpert}
+              />
+            ) : null}
           </div>
           <label className="text-[10px] font-black uppercase tracking-wider text-neutral-400 sm:col-span-2">
             Sold price (₹)
@@ -298,7 +397,14 @@ export default function StaffCustomerDetail() {
                     <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500">{v.outcome}</span>
                   </div>
                   <div className="p-5 space-y-3 text-sm">
-                    <p><span className="font-bold">Staff:</span> {helper?.name} ({helper?.staffCode})</p>
+                    <p>
+                      <span className="font-bold">Staff:</span> {helper?.name} ({helper?.staffCode})
+                      {helper && staffRecommendationText(helper.id) ? (
+                        <span className="block text-[11px] text-gold font-semibold mt-0.5">
+                          Shows: {staffRecommendationText(helper.id)}
+                        </span>
+                      ) : null}
+                    </p>
                     {v.transferredFromStaffId ? (
                       <p className="text-xs text-neutral-500">Transferred from {getStaff(v.transferredFromStaffId)?.name}</p>
                     ) : null}

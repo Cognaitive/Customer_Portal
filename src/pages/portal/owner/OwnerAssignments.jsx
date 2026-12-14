@@ -1,6 +1,8 @@
+import { Link } from "react-router-dom";
 import { UserCog } from "lucide-react";
 import toast from "react-hot-toast";
 import { PortalCard } from "../../../components/portal/PortalShell";
+import { staffSelectOptionLabel } from "../../../components/portal/StaffProductRecommendation";
 import { assignStaff, getStaff } from "../../../mock/boutiqueStore";
 import { useBoutiqueStore } from "../../../mock/useBoutiqueStore";
 
@@ -15,8 +17,17 @@ export default function OwnerAssignments() {
 
   return (
     <PortalCard title="Assign staff to customers">
-      <p className="text-sm text-neutral-500 font-medium mb-6">
+      <p className="text-sm text-neutral-500 font-medium mb-2">
         Owner picks who assists each walk-in. Staff can still hand off during a visit (logged on visit history).
+      </p>
+      <p className="text-sm font-medium mb-6">
+        <Link to="/owner/product-experts" className="text-gold font-bold hover:underline">
+          Product specialists
+        </Link>
+        <span className="text-neutral-500">
+          {" "}
+          — set one expert per watch; staff see recommendations when transferring customers.
+        </span>
       </p>
       <ul className="space-y-4">
         {customers.map((c) => (
@@ -40,7 +51,7 @@ export default function OwnerAssignments() {
                 <option value="">Unassigned</option>
                 {salesStaff.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.staffCode})
+                    {staffSelectOptionLabel(s.id)}
                   </option>
                 ))}
               </select>

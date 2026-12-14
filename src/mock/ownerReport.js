@@ -1,3 +1,96 @@
+/** Calendar day key (local boutique date) for grouping visits. */
+export function visitDayKey(iso) {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDayLabel(dayKey) {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** Per-day footfall: visited, purchased vs view-only, full customer + visit detail. */
+export function buildDailyBoutiqueDays(state) {
+  const customerById = Object.fromEntries(state.customers.map((c) => [c.id, c]));
+  const staffById = Object.fromEntries(state.staff.map((s) => [s.id, s]));
+  const buckets = {};
+
+  for (const visit of state.visits) {
+    const key = visitDayKey(visit.visitDate);
+    if (!buckets[key]) buckets[key] = [];
+    const customer = customerById[visit.customerId];
+    const sales = visit.sales || [];
+    buckets[key].push({
+      visitId: visit.id,
+      visitDate: visit.visitDate,
+      outcome: visit.outcome,
+      hasSales: sales.length > 0,
+      staffName: staffById[visit.assistingStaffId]?.name || "—",
+      staffCode: staffById[visit.assistingStaffId]?.staffCode || "—",
+      transferredFromStaffId: visit.transferredFromStaffId,
+      transferredFromName: visit.transferredFromStaffId
+        ? staffById[visit.transferredFromStaffId]?.name
+        : null,
+      customerThoughts: visit.customerThoughts,
+      enquiryNotes: visit.enquiryNotes,
+      interestedIn: visit.interestedIn,
+      productsViewed: visit.productsViewed || [],
+      sales,
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.name,
+            phone: customer.phone,
+            email: customer.email || "",
+            address: customer.address || "",
+            registrationNumber: customer.registrationNumber,
+          }
+        : {
+            id: visit.customerId,
+            name: "—",
+            phone: "",
+            email: "",
+            address: "",
+            registrationNumber: "",
+          },
+    });
+  }
+
+  return Object.entries(buckets)
+    .map(([dayKey, visits]) => {
+      visits.sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate));
+      const customerIds = new Set(visits.map((v) => v.customer.id));
+      const purchasedIds = new Set(
+        visits.filter((v) => v.hasSales).map((v) => v.customer.id)
+      );
+      let dayRevenue = 0;
+      for (const v of visits) {
+        for (const s of v.sales) {
+          dayRevenue += (s.soldPrice || 0) * (s.quantity || 1);
+        }
+      }
+      return {
+        dayKey,
+        label: formatDayLabel(dayKey),
+        totalVisits: visits.length,
+        uniqueCustomersVisited: customerIds.size,
+        customersPurchased: purchasedIds.size,
+        customersViewedOnly: [...customerIds].filter((id) => !purchasedIds.has(id)).length,
+        dayRevenue,
+        visits,
+      };
+    })
+    .sort((a, b) => b.dayKey.localeCompare(a.dayKey));
+}
+
 /**
  * Flatten visits + sales for owner dashboards (mock analytics).
  */
@@ -141,6 +234,7 @@ export function buildOwnerReport(state) {
     customersRecent,
     productsSold,
     customersViewedOnly,
+    dailyDays: buildDailyBoutiqueDays(state),
   };
 }
 

@@ -13,7 +13,9 @@ import OwnerStaffDashboard from "./pages/portal/owner/OwnerStaffDashboard";
 import OwnerCustomersDashboard from "./pages/portal/owner/OwnerCustomersDashboard";
 import OwnerProductsDashboard from "./pages/portal/owner/OwnerProductsDashboard";
 import OwnerRevenueDashboard from "./pages/portal/owner/OwnerRevenueDashboard";
+import OwnerDailyDashboard from "./pages/portal/owner/OwnerDailyDashboard";
 import OwnerAssignments from "./pages/portal/owner/OwnerAssignments";
+import OwnerProductExperts from "./pages/portal/owner/OwnerProductExperts";
 import OwnerTeam from "./pages/portal/owner/OwnerTeam";
 import CustomerHome from "./pages/portal/customer/CustomerHome";
 
@@ -52,7 +54,9 @@ export default function App() {
             <Route path="overview/customers" element={<OwnerCustomersDashboard />} />
             <Route path="overview/products" element={<OwnerProductsDashboard />} />
             <Route path="overview/revenue" element={<OwnerRevenueDashboard />} />
+            <Route path="overview/daily" element={<OwnerDailyDashboard />} />
             <Route path="assignments" element={<OwnerAssignments />} />
+            <Route path="product-experts" element={<OwnerProductExperts />} />
             <Route path="team" element={<OwnerTeam />} />
           </Route>
 

@@ -19,6 +19,7 @@ export function createInitialState() {
       name: "Aman Verma",
       email: "aman.verma@example.com",
       phone: "9876543210",
+      address: "12 Connaught Place, New Delhi 110001",
       createdByStaffId: "s1",
       assignedStaffId: "s1",
       createdAt: "2026-11-02T10:00:00.000Z",
@@ -29,6 +30,7 @@ export function createInitialState() {
       name: "Neha Kapoor",
       email: "neha.k@example.com",
       phone: "9811122233",
+      address: "",
       createdByStaffId: "s2",
       assignedStaffId: "s2",
       createdAt: "2026-12-01T11:30:00.000Z",
@@ -90,5 +92,17 @@ export function createInitialState() {
     },
   ];
 
-  return { staff, customers, visits, products: MOCK_PRODUCTS, regSeq: 3 };
+  const productExperts = {
+    p1: "s1",
+    p2: "s2",
+    p3: "s1",
+    p4: "s2",
+  };
+
+  const products = MOCK_PRODUCTS.map((p) => ({
+    ...p,
+    expertStaffId: productExperts[p.id] || null,
+  }));
+
+  return { staff, customers, visits, products, regSeq: 3 };
 }

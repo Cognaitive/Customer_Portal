@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ChevronRight, Package, TrendingUp, UserRound, Users } from "lucide-react";
+import { CalendarDays, ChevronRight, Package, TrendingUp, UserRound, Users } from "lucide-react";
 import { PortalCard } from "../../../components/portal/PortalShell";
 import { buildOwnerReport } from "../../../mock/ownerReport";
 import { useBoutiqueStore } from "../../../mock/useBoutiqueStore";
@@ -52,6 +52,38 @@ export default function OwnerOverview() {
           to="/owner/overview/revenue"
         />
       </div>
+
+      <Link
+        to="/owner/overview/daily"
+        className={cn(
+          "block rounded-xl border border-neutral-200 bg-white p-5 transition-all",
+          "hover:border-neutral-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)]"
+        )}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-gold flex items-center gap-2">
+              <CalendarDays className="w-4 h-4" />
+              Daily boutique log
+            </p>
+            <p className="text-sm text-neutral-600 font-medium mt-2 max-w-xl">
+              Per day: how many customers visited, purchased vs view-only, revenue, and full visit + customer details.
+            </p>
+            {report.dailyDays[0] ? (
+              <p className="text-xs text-neutral-500 mt-3 font-medium">
+                Latest: {report.dailyDays[0].label} — {report.dailyDays[0].uniqueCustomersVisited} visited ·{" "}
+                {report.dailyDays[0].customersPurchased} bought · {report.dailyDays[0].customersViewedOnly} view only
+              </p>
+            ) : (
+              <p className="text-xs text-neutral-500 mt-3">No visits logged yet.</p>
+            )}
+          </div>
+          <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400 flex items-center gap-1 shrink-0">
+            Open
+            <ChevronRight className="w-3 h-3" />
+          </span>
+        </div>
+      </Link>
 
       <PortalCard title="Staff performance">
         {report.staffSales.every((s) => s.saleCount === 0) ? (

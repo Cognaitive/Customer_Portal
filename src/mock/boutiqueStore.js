@@ -112,7 +112,14 @@ export function getCustomerByNameAndPhone(name, phone) {
   );
 }
 
-export function createCustomer({ name, email, phone, assignedStaffId, createdByStaffId }) {
+export function createCustomer({
+  name,
+  email,
+  phone,
+  address,
+  assignedStaffId,
+  createdByStaffId,
+}) {
   const state = loadRaw();
   const registrationNumber = nextRegistrationNumber(state);
   const customer = {
@@ -121,6 +128,7 @@ export function createCustomer({ name, email, phone, assignedStaffId, createdByS
     name: name.trim(),
     email: (email || "").trim(),
     phone: phone.trim(),
+    address: (address || "").trim(),
     createdByStaffId: createdByStaffId || assignedStaffId || null,
     assignedStaffId: assignedStaffId || createdByStaffId || null,
     createdAt: new Date().toISOString(),
@@ -128,6 +136,15 @@ export function createCustomer({ name, email, phone, assignedStaffId, createdByS
   state.customers.push(customer);
   save(state);
   return customer;
+}
+
+export function updateCustomerAddress(customerId, address) {
+  const state = loadRaw();
+  state.customers = state.customers.map((c) =>
+    c.id === customerId ? { ...c, address: (address || "").trim() } : c
+  );
+  save(state);
+  return getCustomer(customerId);
 }
 
 export function assignStaff(customerId, staffId) {
@@ -238,6 +255,37 @@ export function addSaleToVisit(visitId, { product, soldPrice, quantity, staff })
   return sale;
 }
 
+const DEFAULT_PRODUCT_EXPERTS = {
+  p1: "s1",
+  p2: "s2",
+  p3: "s1",
+  p4: "s2",
+};
+
 export function listProducts() {
-  return loadRaw().products;
+  return loadRaw().products.map((p) => ({
+    ...p,
+    expertStaffId: p.expertStaffId ?? DEFAULT_PRODUCT_EXPERTS[p.id] ?? null,
+  }));
+}
+
+export function getProductExpertStaffId(productId) {
+  const product = listProducts().find((p) => p.id === productId);
+  return product?.expertStaffId || null;
+}
+
+/** Owner sets who is strongest at demonstrating each model. */
+export function setProductExpertStaff(productId, staffId) {
+  const state = loadRaw();
+  state.products = state.products.map((p) =>
+    p.id === productId ? { ...p, expertStaffId: staffId || null } : p
+  );
+  save(state);
+  return listProducts().find((p) => p.id === productId);
+}
+
+/** Products this staff is the owner’s recommended specialist for. */
+export function getExpertProductsForStaff(staffId) {
+  if (!staffId) return [];
+  return listProducts().filter((p) => p.expertStaffId === staffId);
 }

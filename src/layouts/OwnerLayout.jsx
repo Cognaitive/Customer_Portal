@@ -1,4 +1,4 @@
-import { BarChart3, UserCog, Users } from "lucide-react";
+import { BarChart3, Sparkles, UserCog, Users } from "lucide-react";
 import PortalShell from "../components/portal/PortalShell";
 import { getStaff } from "../mock/boutiqueStore";
 import { useBoutiqueAuth } from "../contexts/BoutiqueAuthContext";
@@ -20,6 +20,7 @@ export default function OwnerLayout() {
           match: (p) => p.startsWith("/owner/overview"),
         },
         { label: "Assignments", icon: UserCog, path: "/owner/assignments" },
+        { label: "Product specialists", icon: Sparkles, path: "/owner/product-experts" },
         { label: "Staff codes", icon: Users, path: "/owner/team" },
       ]}
     />

@@ -13,6 +13,7 @@ import {
 import { useBoutiqueStore } from "../../../mock/useBoutiqueStore";
 import { useBoutiqueAuth } from "../../../contexts/BoutiqueAuthContext";
 import { cn } from "../../../utils/cn";
+import { staffRecommendationText } from "../../../components/portal/StaffProductRecommendation";
 
 const FILTERS = [
   { id: "all", label: "All customers" },
@@ -21,7 +22,9 @@ const FILTERS = [
 
 function staffLabel(id) {
   const s = getStaff(id);
-  return s ? `${s.name} (${s.staffCode})` : "—";
+  if (!s) return "—";
+  const rec = staffRecommendationText(id);
+  return rec ? `${s.name} (${s.staffCode}) — ${rec}` : `${s.name} (${s.staffCode})`;
 }
 
 export default function StaffCustomers() {
@@ -31,7 +34,7 @@ export default function StaffCustomers() {
   const [q, setQ] = useState("");
   const [listFilter, setListFilter] = useState("all");
   const [showNew, setShowNew] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", phone: "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", address: "" });
   const store = useBoutiqueStore();
 
   const searched = useMemo(() => searchCustomers(q), [q, store]);
@@ -61,7 +64,7 @@ export default function StaffCustomers() {
     });
     toast.success(`Registered ${c.registrationNumber} — visible to all staff`);
     setShowNew(false);
-    setForm({ name: "", email: "", phone: "" });
+    setForm({ name: "", email: "", phone: "", address: "" });
     setQ("");
     setListFilter("new");
     navigate(`/staff/customers/${c.id}`);
@@ -120,6 +123,12 @@ export default function StaffCustomers() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </div>
+            <textarea
+              className="w-full rounded-xl border border-neutral-200 px-4 py-2.5 text-sm min-h-[72px] resize-y"
+              placeholder="Address (optional)"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+            />
             <button type="submit" className="rounded-xl bg-black px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white">
               Save & open profile
             </button>
