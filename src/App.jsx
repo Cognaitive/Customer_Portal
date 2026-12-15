@@ -8,6 +8,7 @@ import OwnerLayout from "./layouts/OwnerLayout";
 import CustomerLayout from "./layouts/CustomerLayout";
 import StaffCustomers from "./pages/portal/staff/StaffCustomers";
 import StaffCustomerDetail from "./pages/portal/staff/StaffCustomerDetail";
+import StaffMemberProfile from "./pages/portal/staff/StaffMemberProfile";
 import OwnerOverview from "./pages/portal/owner/OwnerOverview";
 import OwnerStaffDashboard from "./pages/portal/owner/OwnerStaffDashboard";
 import OwnerCustomersDashboard from "./pages/portal/owner/OwnerCustomersDashboard";
@@ -38,6 +39,7 @@ export default function App() {
             <Route index element={<Navigate to="customers" replace />} />
             <Route path="customers" element={<StaffCustomers />} />
             <Route path="customers/:customerId" element={<StaffCustomerDetail />} />
+            <Route path="team/:staffId" element={<StaffMemberProfile />} />
           </Route>
 
           <Route

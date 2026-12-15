@@ -13,19 +13,12 @@ import {
 import { useBoutiqueStore } from "../../../mock/useBoutiqueStore";
 import { useBoutiqueAuth } from "../../../contexts/BoutiqueAuthContext";
 import { cn } from "../../../utils/cn";
-import { staffRecommendationText } from "../../../components/portal/StaffProductRecommendation";
+import StaffProfileLink from "../../../components/portal/StaffProfileLink";
 
 const FILTERS = [
   { id: "all", label: "All customers" },
   { id: "new", label: "New (7 days)" },
 ];
-
-function staffLabel(id) {
-  const s = getStaff(id);
-  if (!s) return "—";
-  const rec = staffRecommendationText(id);
-  return rec ? `${s.name} (${s.staffCode}) — ${rec}` : `${s.name} (${s.staffCode})`;
-}
 
 export default function StaffCustomers() {
   const navigate = useNavigate();
@@ -73,7 +66,7 @@ export default function StaffCustomers() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-neutral-600 font-medium -mt-2">
-        Shared boutique register — every staff member sees the same customers. New walk-ins appear here immediately for the whole team.
+        Shared boutique register — every staff member sees the same customers. Staff names link to their profile (specialist watches & stats).
       </p>
 
       <PortalCard title="Find or register">
@@ -192,18 +185,12 @@ function CustomerRow({ customer, store }) {
     [customer.id, store]
   );
   const isNew = isCustomerNew(customer);
-  const registeredBy = staffLabel(customer.createdByStaffId || customer.assignedStaffId);
-  const assigned = staffLabel(customer.assignedStaffId);
-  const lastHandled = latestVisit
-    ? staffLabel(latestVisit.assistingStaffId)
-  : "No visit yet";
+  const registeredId = customer.createdByStaffId || customer.assignedStaffId;
+  const assignedId = customer.assignedStaffId;
+  const lastStaffId = latestVisit?.assistingStaffId;
 
   return (
-    <li>
-      <Link
-        to={`/staff/customers/${customer.id}`}
-        className="block rounded-xl border border-neutral-200 bg-white p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all"
-      >
+    <li className="rounded-xl border border-neutral-200 bg-white p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all">
         <div className="flex flex-wrap justify-between gap-3 items-start">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -221,33 +208,39 @@ function CustomerRow({ customer, store }) {
                 </span>
               )}
             </div>
-            <p className="text-sm font-bold text-neutral-900 mt-1">{customer.name}</p>
+            <Link to={`/staff/customers/${customer.id}`} className="text-sm font-bold text-neutral-900 mt-1 hover:text-gold">
+              {customer.name}
+            </Link>
             <p className="text-xs text-neutral-500 mt-1 font-medium">
               {customer.phone} · {customer.email || "No email"}
             </p>
-            <dl className="mt-3 grid sm:grid-cols-3 gap-2 text-[11px]">
+            <dl className="mt-3 grid sm:grid-cols-3 gap-3 text-[11px]">
               <div>
-                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px]">Registered by</dt>
-                <dd className="font-semibold text-neutral-800 mt-0.5">{registeredBy}</dd>
+                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px] mb-1">Registered by</dt>
+                <dd><StaffProfileLink staffId={registeredId} /></dd>
               </div>
               <div>
-                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px]">Assigned to</dt>
-                <dd className="font-semibold text-neutral-800 mt-0.5">{assigned}</dd>
+                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px] mb-1">Assigned to</dt>
+                <dd><StaffProfileLink staffId={assignedId} /></dd>
               </div>
               <div>
-                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px]">Last visit staff</dt>
-                <dd className="font-semibold text-neutral-800 mt-0.5">{lastHandled}</dd>
+                <dt className="font-black uppercase tracking-wider text-neutral-400 text-[9px] mb-1">Last visit staff</dt>
+                <dd>
+                  {lastStaffId ? <StaffProfileLink staffId={lastStaffId} /> : <span className="text-neutral-500">No visit yet</span>}
+                </dd>
               </div>
             </dl>
             <p className="text-[10px] text-neutral-400 mt-2 font-medium">
               Joined {customer.createdAt ? new Date(customer.createdAt).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "—"}
             </p>
           </div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400 shrink-0">
+          <Link
+            to={`/staff/customers/${customer.id}`}
+            className="text-[10px] font-black uppercase tracking-widest text-neutral-400 hover:text-gold shrink-0"
+          >
             Open profile →
-          </span>
+          </Link>
         </div>
-      </Link>
     </li>
   );
 }
@@ -255,7 +248,7 @@ function CustomerRow({ customer, store }) {
 function motionHint() {
   return (
     <p className="text-xs text-neutral-500 font-medium">
-      Saved customers are shared with Rahul, Priya, and any other staff on duty.
+      Saved customers are shared with all IMS boutique staff on duty (e.g. Shabnam, Monika, Yograj).
     </p>
   );
 }

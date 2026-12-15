@@ -15,8 +15,10 @@ npm run dev
 
 | Role | Credentials |
 |------|-------------|
-| Staff | `rahul@samaywatch.in` / password `staff` |
+| Staff | IMS staff email e.g. `shabnam1@samaywatch.com` / password `staff` |
 | Owner | `hitesh@samaywatch.in` / password `owner` |
+
+Product names and staff names in mock data are synced from **IMS** (`src/mock/imsCatalog.js`, 56 watches). Refresh with `node scripts/sync-ims-catalog.mjs`.
 | Customer | Name `Aman Verma` + mobile `9876543210` |
 
 Use **Reset mock data** on the login screen to restore the sample customers and visits.

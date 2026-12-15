@@ -1,4 +1,4 @@
-import { ShoppingBag } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import PortalShell from "../components/portal/PortalShell";
 import { getCustomer } from "../mock/boutiqueStore";
 import { useBoutiqueAuth } from "../contexts/BoutiqueAuthContext";
@@ -9,10 +9,14 @@ export default function CustomerLayout() {
 
   return (
     <PortalShell
-      badge="Customer"
-      title="My Samay journey"
-      subtitle={customer ? `${customer.name} · ${customer.registrationNumber}` : ""}
-      tabs={[{ label: "Purchases", icon: ShoppingBag, path: "/customer" }]}
+      badge="Counter"
+      title="Customer visit"
+      subtitle={
+        customer
+          ? `${customer.name} · ${customer.phone} · ${customer.registrationNumber}`
+          : "Phone verified"
+      }
+      tabs={[{ label: "Profile & history", icon: ClipboardList, path: "/customer" }]}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { getExpertProductsForStaff, getStaff } from "../../mock/boutiqueStore";
+import { getExpertBrandsForStaff, getStaff } from "../../mock/boutiqueStore";
 import { cn } from "../../utils/cn";
 
 /** Short label for product recommendation chips. */
@@ -8,9 +8,9 @@ export function productRecommendationLabel(product) {
 }
 
 export function staffRecommendationText(staffId) {
-  const products = getExpertProductsForStaff(staffId);
-  if (products.length === 0) return null;
-  return products.map((p) => productRecommendationLabel(p)).join(" · ");
+  const brands = getExpertBrandsForStaff(staffId);
+  if (brands.length === 0) return null;
+  return brands.join(" · ");
 }
 
 /** Staff name + code with product recommendation beside / below. */

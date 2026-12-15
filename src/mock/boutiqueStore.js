@@ -1,15 +1,85 @@
 import { createInitialState } from "./seed";
 
 const STORAGE_KEY = "samay_boutique_mock_v1";
+/** Bump when IMS staff/product catalog in seed changes — refreshes catalog in saved mock data. */
+const MOCK_DATA_VERSION = 4;
+
+function uniqueBrands(products) {
+  const seen = new Set();
+  const brands = [];
+  for (const p of products || []) {
+    if (p.brand && !seen.has(p.brand)) {
+      seen.add(p.brand);
+      brands.push(p.brand);
+    }
+  }
+  return brands;
+}
+
+function migrateToBrandExperts(state) {
+  const experts = { ...(state.brandExperts || {}) };
+  for (const p of state.products || []) {
+    if (p.brand && p.expertStaffId && experts[p.brand] == null) {
+      experts[p.brand] = p.expertStaffId;
+    }
+  }
+  const fresh = createInitialState();
+  for (const brand of uniqueBrands(fresh.products)) {
+    if (experts[brand] == null && fresh.brandExperts?.[brand]) {
+      experts[brand] = fresh.brandExperts[brand];
+    }
+  }
+  const products = (state.products || []).map(({ expertStaffId: _e, ...p }) => p);
+  return { ...state, products, brandExperts: experts, mockDataVersion: MOCK_DATA_VERSION };
+}
 
 function uid(prefix) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function mergeCatalogFromSeed(state) {
+  const fresh = createInitialState();
+  const prev = state.brandExperts || {};
+  const brandExperts = {};
+  for (const brand of uniqueBrands(fresh.products)) {
+    brandExperts[brand] = prev[brand] ?? fresh.brandExperts?.[brand] ?? null;
+  }
+  return {
+    ...state,
+    staff: fresh.staff,
+    products: fresh.products,
+    brandExperts,
+    mockDataVersion: MOCK_DATA_VERSION,
+  };
+}
+
 function loadRaw() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      let state = JSON.parse(raw);
+      const hasImsStaff = state.staff?.some(
+        (s) => s.email?.toLowerCase() === "shabnam1@samaywatch.com"
+      );
+      const catalogOk =
+        hasImsStaff &&
+        (state.products?.length ?? 0) >= 20 &&
+        state.mockDataVersion >= MOCK_DATA_VERSION;
+      if (!catalogOk) {
+        state = mergeCatalogFromSeed(state);
+      }
+      let needsSave = !catalogOk;
+      if ((state.mockDataVersion ?? 0) < MOCK_DATA_VERSION || !state.brandExperts) {
+        state = migrateToBrandExperts(state);
+        needsSave = true;
+      }
+      const synced = syncSaleStaffLabels(state);
+      if (synced !== state) needsSave = true;
+      if (needsSave) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(synced));
+      }
+      return synced;
+    }
   } catch {
     /* ignore */
   }
@@ -45,6 +115,31 @@ export function listStaff() {
 
 export function getStaff(id) {
   return getState().staff.find((s) => s.id === id) || null;
+}
+
+/** Always show the current staff registry name (matches owner + staff login). */
+export function staffDisplay(soldByStaffId, saleFallback = {}) {
+  const s = getStaff(soldByStaffId);
+  return {
+    name: s?.name || saleFallback.staffName || "—",
+    staffCode: s?.staffCode || saleFallback.staffCode || "—",
+  };
+}
+
+function syncSaleStaffLabels(state) {
+  const staffById = Object.fromEntries(state.staff.map((s) => [s.id, s]));
+  let changed = false;
+  const visits = state.visits.map((v) => ({
+    ...v,
+    sales: (v.sales || []).map((sale) => {
+      const s = staffById[sale.soldByStaffId];
+      if (!s) return sale;
+      if (sale.staffName === s.name && sale.staffCode === s.staffCode) return sale;
+      changed = true;
+      return { ...sale, staffName: s.name, staffCode: s.staffCode };
+    }),
+  }));
+  return changed ? { ...state, visits } : state;
 }
 
 export function updateStaffCode(staffId, staffCode) {
@@ -112,6 +207,19 @@ export function getCustomerByNameAndPhone(name, phone) {
   );
 }
 
+export function getCustomerByPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  const needle = digits.length <= 10 ? digits : digits.slice(-10);
+  if (needle.length < 10) return null;
+  return (
+    loadRaw().customers.find((c) => {
+      const cp = String(c.phone || "").replace(/\D/g, "");
+      const c10 = cp.length <= 10 ? cp : cp.slice(-10);
+      return c10 === needle;
+    }) || null
+  );
+}
+
 export function createCustomer({
   name,
   email,
@@ -160,6 +268,11 @@ export function assignStaff(customerId, staffId) {
 export function transferCustomerToStaff(customerId, newStaffId) {
   if (!newStaffId) return null;
   const state = loadRaw();
+  const prev = state.customers.find((c) => c.id === customerId);
+  if (!prev) return null;
+  if (prev.assignedStaffId === newStaffId) {
+    return getCustomer(customerId);
+  }
   state.customers = state.customers.map((c) =>
     c.id === customerId ? { ...c, assignedStaffId: newStaffId } : c
   );
@@ -255,18 +368,34 @@ export function addSaleToVisit(visitId, { product, soldPrice, quantity, staff })
   return sale;
 }
 
-const DEFAULT_PRODUCT_EXPERTS = {
-  p1: "s1",
-  p2: "s2",
-  p3: "s1",
-  p4: "s2",
-};
+function brandExpertsMap() {
+  return loadRaw().brandExperts || {};
+}
 
 export function listProducts() {
+  const experts = brandExpertsMap();
   return loadRaw().products.map((p) => ({
     ...p,
-    expertStaffId: p.expertStaffId ?? DEFAULT_PRODUCT_EXPERTS[p.id] ?? null,
+    expertStaffId: experts[p.brand] ?? null,
   }));
+}
+
+/** Unique brands in catalog with how many models/SKUs exist. */
+export function listBrandCatalog() {
+  const counts = {};
+  for (const p of loadRaw().products) {
+    if (!p.brand) continue;
+    counts[p.brand] = (counts[p.brand] || 0) + 1;
+  }
+  return uniqueBrands(loadRaw().products).map((brand) => ({
+    brand,
+    modelCount: counts[brand] || 0,
+  }));
+}
+
+export function getBrandExpertStaffId(brand) {
+  if (!brand) return null;
+  return brandExpertsMap()[brand] || null;
 }
 
 export function getProductExpertStaffId(productId) {
@@ -274,18 +403,38 @@ export function getProductExpertStaffId(productId) {
   return product?.expertStaffId || null;
 }
 
-/** Owner sets who is strongest at demonstrating each model. */
-export function setProductExpertStaff(productId, staffId) {
+/** Owner assigns one floor specialist per brand (all models under that brand). */
+export function setBrandExpertStaff(brand, staffId) {
   const state = loadRaw();
-  state.products = state.products.map((p) =>
-    p.id === productId ? { ...p, expertStaffId: staffId || null } : p
-  );
+  state.brandExperts = {
+    ...(state.brandExperts || {}),
+    [brand]: staffId || null,
+  };
   save(state);
+  return getBrandExpertStaffId(brand);
+}
+
+/** @deprecated use setBrandExpertStaff — picks brand from product id. */
+export function setProductExpertStaff(productId, staffId) {
+  const product = loadRaw().products.find((p) => p.id === productId);
+  if (!product?.brand) return null;
+  setBrandExpertStaff(product.brand, staffId);
   return listProducts().find((p) => p.id === productId);
 }
 
-/** Products this staff is the owner’s recommended specialist for. */
-export function getExpertProductsForStaff(staffId) {
+/** Brands this staff is the owner’s recommended specialist for. */
+export function getExpertBrandsForStaff(staffId) {
   if (!staffId) return [];
-  return listProducts().filter((p) => p.expertStaffId === staffId);
+  const experts = brandExpertsMap();
+  return Object.entries(experts)
+    .filter(([, id]) => id === staffId)
+    .map(([brand]) => brand)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/** Products this staff is recommended for (all SKUs in their assigned brands). */
+export function getExpertProductsForStaff(staffId) {
+  const brands = new Set(getExpertBrandsForStaff(staffId));
+  if (brands.size === 0) return [];
+  return listProducts().filter((p) => brands.has(p.brand));
 }

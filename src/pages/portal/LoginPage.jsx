@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getState } from "../../mock/boutiqueStore";
 import { motion } from "framer-motion";
-import { Lock, Mail, Phone, User, Shield, Users } from "lucide-react";
+import { Lock, Mail, Phone, Shield, Users, KeyRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useBoutiqueAuth } from "../../contexts/BoutiqueAuthContext";
@@ -9,25 +10,25 @@ import { cn } from "../../utils/cn";
 const MODES = [
   { id: "staff", label: "Staff", icon: Users },
   { id: "owner", label: "Owner", icon: Shield },
-  { id: "customer", label: "Customer", icon: User },
+  { id: "customer", label: "Customer", icon: Phone },
 ];
 
 const DEMO_ACCOUNTS = [
   {
-    key: "rahul",
+    key: "shabnam",
     short: "Staff",
     apply: (s) => {
       s.setMode("staff");
-      s.setEmail("rahul@samaywatch.in");
+      s.setEmail("shabnam1@samaywatch.com");
       s.setPassword("staff");
     },
   },
   {
-    key: "priya",
+    key: "monika",
     short: "Staff 2",
     apply: (s) => {
       s.setMode("staff");
-      s.setEmail("priya@samaywatch.in");
+      s.setEmail("monika@samaywatch.com");
       s.setPassword("staff");
     },
   },
@@ -45,8 +46,8 @@ const DEMO_ACCOUNTS = [
     short: "Cust 1",
     apply: (s) => {
       s.setMode("customer");
-      s.setCustomerName("Aman Verma");
       s.setPhone("9876543210");
+      s.setCustomerPhase("phone");
     },
   },
   {
@@ -54,32 +55,66 @@ const DEMO_ACCOUNTS = [
     short: "Cust 2",
     apply: (s) => {
       s.setMode("customer");
-      s.setCustomerName("Neha Kapoor");
       s.setPhone("9811122233");
+      s.setCustomerPhase("phone");
     },
   },
 ];
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { loginStaff, loginCustomer, resetMockData } = useBoutiqueAuth();
+  const { loginStaff, requestCustomerOtp, verifyCustomerOtp } = useBoutiqueAuth();
   const [mode, setMode] = useState("staff");
   const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("rahul@samaywatch.in");
+  const [email, setEmail] = useState("shabnam1@samaywatch.com");
   const [password, setPassword] = useState("staff");
   const [phone, setPhone] = useState("9876543210");
-  const [customerName, setCustomerName] = useState("Aman Verma");
+  const [otp, setOtp] = useState("");
+  const [customerPhase, setCustomerPhase] = useState("phone");
+  const [pendingCustomerName, setPendingCustomerName] = useState("");
 
-  const setters = { setMode, setEmail, setPassword, setPhone, setCustomerName };
+  const setters = {
+    setMode,
+    setEmail,
+    setPassword,
+    setPhone,
+    setCustomerPhase,
+  };
+
+  useEffect(() => {
+    getState();
+  }, []);
+
+  const sendOtp = async () => {
+    setLoading(true);
+    const res = await requestCustomerOtp(phone);
+    if (res.success) {
+      setPendingCustomerName(res.customerName);
+      setCustomerPhase("otp");
+      setOtp("");
+      toast.success(
+        `OTP sent (mock: ${res.mockOtp}) — ask ${res.customerName} and enter it below`,
+        { duration: 6000 }
+      );
+    } else {
+      toast.error(res.message);
+    }
+    setLoading(false);
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (mode === "customer" && customerPhase === "phone") {
+      await sendOtp();
+      return;
+    }
+
     setLoading(true);
     let res;
     if (mode === "customer") {
-      res = await loginCustomer(customerName, phone);
+      res = await verifyCustomerOtp(phone, otp);
       if (res.success) {
-        toast.success("Welcome back");
+        toast.success("Customer verified");
         navigate("/customer");
       } else toast.error(res.message);
     } else {
@@ -124,7 +159,8 @@ export default function LoginPage() {
                   onClick={() => {
                     setMode(m.id);
                     setPassword(m.id === "owner" ? "owner" : m.id === "staff" ? "staff" : password);
-                    setEmail(m.id === "owner" ? "hitesh@samaywatch.in" : "rahul@samaywatch.in");
+                    setEmail(m.id === "owner" ? "hitesh@samaywatch.in" : "shabnam1@samaywatch.com");
+                    if (m.id === "customer") setCustomerPhase("phone");
                   }}
                   className={cn(
                     "flex-1 py-2.5 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1 transition-colors",
@@ -141,24 +177,51 @@ export default function LoginPage() {
           <form onSubmit={onSubmit} className="p-5 space-y-3 shrink-0">
             {mode === "customer" ? (
               <div className="space-y-3">
-                <Field label="Full name" icon={User}>
-                  <input
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className={inputClass}
-                    placeholder="As registered in boutique"
-                    required
-                  />
-                </Field>
-                <Field label="Mobile number" icon={Phone}>
-                  <input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className={inputClass}
-                    placeholder="10-digit mobile"
-                    required
-                  />
-                </Field>
+                {customerPhase === "phone" ? (
+                  <>
+                    <p className="text-xs text-neutral-500 font-medium leading-relaxed">
+                      Registered customer at counter — enter mobile; we send OTP for them to share with staff.
+                    </p>
+                    <Field label="Mobile number" icon={Phone}>
+                      <input
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className={inputClass}
+                        placeholder="10-digit mobile"
+                        inputMode="numeric"
+                        required
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-neutral-500 font-medium">
+                      Verifying <span className="font-bold text-neutral-800">{pendingCustomerName || "customer"}</span> ·{" "}
+                      {phone}
+                    </p>
+                    <Field label="OTP from customer" icon={KeyRound}>
+                      <input
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        className={inputClass}
+                        placeholder="6-digit code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        required
+                      />
+                    </Field>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomerPhase("phone");
+                        setOtp("");
+                      }}
+                      className="text-[10px] font-bold text-gold uppercase tracking-wider hover:underline"
+                    >
+                      Change number
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -183,25 +246,19 @@ export default function LoginPage() {
               </div>
             )}
 
-            <div className="flex gap-2 pt-1">
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 rounded-xl bg-black py-2.5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-neutral-800 disabled:opacity-60"
-              >
-                {loading ? "…" : "Sign in"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  resetMockData();
-                  toast.success("Demo data reset");
-                }}
-                className="rounded-xl border border-neutral-200 px-3 py-2.5 text-[9px] font-bold text-neutral-500 hover:text-gold uppercase tracking-wider"
-              >
-                Reset
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-black py-2.5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-neutral-800 disabled:opacity-60"
+            >
+              {loading
+                ? "…"
+                : mode === "customer"
+                  ? customerPhase === "phone"
+                    ? "Send OTP"
+                    : "Verify & open profile"
+                  : "Sign in"}
+            </button>
           </form>
 
           <div className="border-t border-neutral-100 bg-neutral-50 px-4 py-3 shrink-0">
@@ -220,7 +277,8 @@ export default function LoginPage() {
             </div>
             <p className="mt-2 text-[9px] text-neutral-400 leading-snug">
               Staff/owner: passwords <span className="font-bold text-neutral-600">staff</span> /{" "}
-              <span className="font-bold text-neutral-600">owner</span>. Customers: name + mobile.
+              <span className="font-bold text-neutral-600">owner</span>. Customer counter: mobile → OTP{" "}
+              <span className="font-bold text-neutral-600">123456</span> (mock).
             </p>
           </div>
         </div>

@@ -21,7 +21,9 @@ export default function ProductExpertHint({
 }) {
   if (!product?.expertStaffId) {
     return (
-      <p className="text-xs text-neutral-500 font-medium">No specialist set for this model — owner can assign one.</p>
+      <p className="text-xs text-neutral-500 font-medium">
+        No specialist set for <span className="font-semibold">{product.brand}</span> — owner can assign one per brand.
+      </p>
     );
   }
   const expert = getStaff(product.expertStaffId);
@@ -30,7 +32,8 @@ export default function ProductExpertHint({
   if (product.expertStaffId === currentStaffId) {
     return (
       <p className="text-xs text-neutral-600 font-medium">
-        You are the recommended specialist for <span className="font-bold">{product.brand}</span> · {product.sku}
+        You are the recommended specialist for the entire{" "}
+        <span className="font-bold">{product.brand}</span> catalog.
       </p>
     );
   }
@@ -43,7 +46,7 @@ export default function ProductExpertHint({
         {staffRecommendationText(expert.id) ? (
           <span className="text-neutral-600"> · Shows {staffRecommendationText(expert.id)}</span>
         ) : null}{" "}
-        for <span className="font-semibold">{product.title}</span>
+        for <span className="font-semibold">{product.brand}</span> (all models)
       </p>
       {onTransferToExpert ? (
         <button

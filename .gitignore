@@ -15,6 +15,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+scripts/.ims-snapshot-temp.json
 
 # Editor directories and files
 .vscode/*
